@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>가위바위보 AI 판별기</title>
+    <style>
+        /* 깔끔하고 트렌디한 배경 및 폰트 세팅 */
+        body {
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        /* 중앙 카드 스타일 (눈에 잘 들어오도록 입체감 부여) */
+        .card {
+            background: white;
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            text-align: center;
+            max-width: 450px;
+            width: 100%;
+        }
+
+        h2 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 28px;
+        }
+
+        .subtitle {
+            color: #666;
+            font-size: 14px;
+            margin-bottom: 30px;
+        }
+
+        /* 파일 업로드 구역 스타일링 */
+        .file-upload-wrapper {
+            margin-bottom: 25px;
+        }
+
+        input[type="file"] {
+            display: none; /* 기본 못생긴 버튼은 숨김 */
+        }
+
+        .custom-file-upload {
+            display: inline-block;
+            padding: 12px 24px;
+            background: #edf2f7;
+            color: #4a5568;
+            border-radius: 8px;
+            border: 2px dashed #cbd5e0;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            width: 80%;
+        }
+
+        .custom-file-upload:hover {
+            background: #e2e8f0;
+            border-color: #4a5568;
+        }
+
+        /* 추론하기 버튼 스타일 (포인트 컬러 적용) */
+        .btn-submit {
+            background: #4f46e5;
+            color: white;
+            border: none;
+            padding: 14px 28px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            width: 90%;
+            transition: background 0.3s ease, transform 0.1s ease;
+            box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3);
+        }
+
+        .btn-submit:hover {
+            background: #4338ca;
+        }
+
+        .btn-submit:active {
+            transform: scale(0.98);
+        }
+
+        /* 결과창 스타일 (깔끔하게 박스 형태로 노출) */
+        #result-box {
+            margin-top: 30px;
+            padding: 20px;
+            border-radius: 12px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            display: none; /* 처음엔 숨겨둠 */
+        }
+
+        .result-title {
+            font-size: 14px;
+            color: #64748b;
+            margin-bottom: 5px;
+            text-transform: uppercase;
+        }
+
+        .result-value {
+            font-size: 24px;
+            font-weight: 800;
+            color: #1e1b4b;
+        }
+
+        .confidence-value {
+            font-size: 14px;
+            color: #4f46e5;
+            margin-top: 5px;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <h2>✌️✊🖐️ AI 가위바위보</h2>
+        <p class="subtitle">이미지를 업로드하면 CNN 모델이 결과를 추론합니다.</p>
+        
+        <form id="uploadForm">
+            <div class="file-upload-wrapper">
+                <label for="imageFile" class="custom-file-upload" id="file-label">
+                    📁 이미지 파일 선택하기
+                </label>
+                <input type="file" id="imageFile" name="file" accept="image/*">
+            </div>
+            <button type="submit" class="btn-submit">AI 추론 시작하기</button>
+        </form>
+
+        <div id="result-box">
+            <div class="result-title">추론 결과</div>
+            <div class="result-value" id="prediction-text">-</div>
+            <div class="confidence-value" id="confidence-text">확률: -%</div>
+        </div>
+    </div>
+
+    <script>
+        const fileInput = document.getElementById('imageFile');
+        const fileLabel = document.getElementById('file-label');
+        const resultBox = document.getElementById('result-box');
+        const predictionText = document.getElementById('prediction-text');
+        const confidenceText = document.getElementById('confidence-text');
+
+        // ★ 주석 수정: 자바스크립트 주석은 // 기호를 사용해야 합니다.
+        // 파일 선택 시 화면에 파일 이름 표시해주기
+        fileInput.addEventListener('change', function() {
+            if(this.files.length > 0) {
+                fileLabel.innerText = "📄 " + this.files[0].name;
+                fileLabel.style.borderColor = "#4f46e5";
+                fileLabel.style.background = "#eff6ff";
+            }
+        });
+
+        // 서버(app.py)와 통신하여 결과 받아오기
+        document.getElementById('uploadForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            if (fileInput.files.length === 0) {
+                alert('이미지 파일을 선택해 주세요!');
+                return;
+            }
+            
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
+            
+            resultBox.style.display = "block";
+            predictionText.innerText = "분석 중...";
+            confidenceText.innerText = "";
+            
+            fetch('/predict', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    predictionText.innerText = "에러 발생";
+                    confidenceText.innerText = data.error;
+                } else {
+                    predictionText.innerText = data.prediction;
+                    confidenceText.innerText = "분석 신뢰도: " + data.confidence;
+                }
+            })
+            .catch(err => {
+                predictionText.innerText = "서버 통신 실패";
+                console.error(err);
+            });
+        });
+    </script>
+</body>
+</html>
